@@ -1,9 +1,9 @@
 {
   "projects": {
-    "default": "ecosystem-hubperso"
+    "default": "financeai-497112"
   },
   "targets": {
-    "ecosystem-hubperso": {
+    "financeai-497112": {
       "hosting": {
         "__APP_HOSTING_SITE__": [
           "__APP_HOSTING_SITE__"
