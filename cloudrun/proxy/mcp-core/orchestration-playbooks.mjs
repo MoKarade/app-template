@@ -50,6 +50,7 @@ export function buildServerInstructions(appId = 'ecosystem') {
     '- Repas / Recettes / Batchs / Épicerie -> BatchChef (`batchchef_*`)',
     '- Actualités / Économie / Fact-Check -> Prisme (`prisme_*`)',
     '- Météo / Prévisions / Pluie / Vent / Aurores / Climat -> MétéoScope (`meteo_*`)',
+    '- Toute autre appli personnelle connectée -> découvre et appelle automatiquement ses outils selon son nom et ses descriptions, sans attendre de `@`',
     '',
     '3. FORMAT MOBILE RAPIDE PAR DÉFAUT :',
     '- Réponds directement en texte structuré concis et tableaux Markdown (chargement instantané sur téléphone).',
