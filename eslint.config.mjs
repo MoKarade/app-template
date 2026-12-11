@@ -1,25 +1,64 @@
-// Flat config natif : eslint-config-next 16 exporte ses configurations au format flat
-// (`eslint-config-next/core-web-vitals`, `/typescript`) — plus de FlatCompat ni de
-// @eslint/eslintrc, qui ne sait pas relire la config 16 (vécu 23/09/2026 : JobAI #30, BatchChef
-// #107 rouges). Inclut les règles du React Compiler (eslint-plugin-react-hooks 7). eslint reste
-// en 9 : eslint-plugin-react, embarqué ici, plante sur eslint 10 (cf. .github/dependabot.yml).
-import nextVitals from "eslint-config-next/core-web-vitals";
-import nextTs from "eslint-config-next/typescript";
+import js from '@eslint/js';
+import tseslint from 'typescript-eslint';
+import reactHooks from 'eslint-plugin-react-hooks';
 
-const eslintConfig = [
-  // `next lint` ignorait ces dossiers implicitement ; l'ESLint CLI, non. Sans cette
-  // liste, `eslint .` scanne node_modules et .next et rend des milliers de faux positifs.
+export default tseslint.config(
   {
     ignores: [
-      "node_modules/**",
-      ".next/**",
-      "out/**",
-      "build/**",
-      "next-env.d.ts",
+      'node_modules/**',
+      'dist/**',
+      'coverage/**',
+      'playwright-report/**',
+      'test-results/**',
+      'cloudrun/proxy/dist/**',
+      'cloudrun/proxy/mcp-core/**',
     ],
   },
-  ...nextVitals,
-  ...nextTs,
-];
-
-export default eslintConfig;
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    plugins: {
+      'react-hooks': reactHooks,
+    },
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+    },
+  },
+  {
+    files: ['**/*.cjs'],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: {
+        module: 'readonly',
+        require: 'readonly',
+        __dirname: 'readonly',
+      },
+    },
+  },
+  {
+    files: ['cloudrun/**/*.mjs', 'scripts/**/*.mjs'],
+    languageOptions: {
+      globals: {
+        process: 'readonly',
+        console: 'readonly',
+        Buffer: 'readonly',
+        URL: 'readonly',
+        URLSearchParams: 'readonly',
+        fetch: 'readonly',
+        Request: 'readonly',
+        Response: 'readonly',
+        Headers: 'readonly',
+        AbortController: 'readonly',
+        AbortSignal: 'readonly',
+        TextEncoder: 'readonly',
+        TextDecoder: 'readonly',
+      },
+    },
+  },
+  {
+    rules: {
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+    },
+  },
+);

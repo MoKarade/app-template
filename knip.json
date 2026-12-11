@@ -1,3 +1,13 @@
 {
-  "$schema": "https://unpkg.com/knip@6/schema.json"
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/main.tsx",
+    "cloudrun/proxy/server.mjs"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx,css}",
+    "cloudrun/proxy/*.mjs",
+    "scripts/*.mjs",
+    "tests/**/*.{ts,tsx}"
+  ]
 }

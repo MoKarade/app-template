@@ -1,0 +1,210 @@
+rules_version = '2';
+
+// Firestore Security Rules — Database: __APP_ID__ (ecosystem-hubperso)
+// Default-deny, verified owner UID only, server timestamps enforced, anti-apiKeys/secrets.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function ownerUid() {
+      return '__OWNER_UID__';
+    }
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isAuthenticated() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidMonthId(monthId) {
+      return monthId is string && monthId.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && request.auth.uid == ownerUid();
+    }
+
+    function isDocOwner() {
+      return isVerifiedUser()
+        && resource.data.ownerId == request.auth.uid
+        && request.auth.uid == ownerUid();
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidJsonChunk(chunk) {
+      return chunk is string && chunk.size() <= 900000;
+    }
+
+    function hasNoForbiddenSecretFields(payload) {
+      return !('apiKeys' in payload)
+        && !('apiKey' in payload)
+        && !('secret' in payload)
+        && !('secrets' in payload)
+        && !('privateKey' in payload)
+        && !('tokens' in payload);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && hasNoForbiddenSecretFields(data)
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && ('email' in request.auth.token)
+        && request.auth.token.email is string
+        && data.email == request.auth.token.email
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500 && (data.photoURL == '' || data.photoURL.matches('^https://[^\\s/]+(/.*)?$'))))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStatePayload(payload) {
+      return payload is map
+        && payload.size() <= 30
+        && hasNoForbiddenSecretFields(payload)
+        && (
+          !('_packedFormat' in payload)
+          || (
+            payload._packedFormat == 'json_v1'
+            && payload.keys().hasAll(['_packedFormat', 'jsonChunks'])
+            && payload.keys().hasOnly(['_packedFormat', 'jsonChunks', 'itemsSharded'])
+            && (!('itemsSharded' in payload) || payload.itemsSharded is bool)
+            && payload.jsonChunks is list
+            && payload.jsonChunks.size() >= 1
+            && payload.jsonChunks.size() <= 20
+            && isValidJsonChunk(payload.jsonChunks[0])
+            && isValidJsonChunk(payload.jsonChunks[payload.jsonChunks.size() - 1])
+          )
+        );
+    }
+
+    function isValidWorkspace(data, userId) {
+      return data.keys().hasAll(['ownerId', 'schemaVersion', 'revisionId', 'statePayload', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'schemaVersion', 'revisionId', 'statePayload', 'createdAt', 'updatedAt'])
+        && hasNoForbiddenSecretFields(data)
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.schemaVersion is int
+        && data.schemaVersion >= 1
+        && data.schemaVersion <= 100
+        && data.revisionId is string
+        && data.revisionId.size() >= 1
+        && data.revisionId.size() <= 64
+        && data.revisionId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidStatePayload(data.statePayload)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMonthShard(data, userId, monthId) {
+      return data.keys().hasAll(['ownerId', 'month', 'count', 'jsonChunks', 'revisionId', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'month', 'count', 'jsonChunks', 'revisionId', 'updatedAt'])
+        && hasNoForbiddenSecretFields(data)
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.month is string
+        && data.month == monthId
+        && data.count is int
+        && data.count >= 0
+        && data.count <= 5000
+        && data.jsonChunks is list
+        && data.jsonChunks.size() >= 1
+        && data.jsonChunks.size() <= 20
+        && isValidJsonChunk(data.jsonChunks[0])
+        && isValidJsonChunk(data.jsonChunks[data.jsonChunks.size() - 1])
+        && data.revisionId is string
+        && data.revisionId.size() >= 1
+        && data.revisionId.size() <= 64
+        && data.revisionId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+
+      allow delete: if isOwner(userId);
+    }
+
+    match /workspaces/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidWorkspace(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isDocOwner()
+        && isValidWorkspace(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['schemaVersion', 'revisionId', 'statePayload', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isDocOwner();
+
+      match /itemsMonths/{monthId} {
+        allow get: if isOwner(userId) && isValidMonthId(monthId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidMonthId(monthId)
+          && isValidMonthShard(incoming(), userId, monthId)
+          && incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId)
+          && isDocOwner()
+          && isValidMonthId(monthId)
+          && isValidMonthShard(incoming(), userId, monthId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().month == existing().month
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['count', 'jsonChunks', 'revisionId', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isDocOwner() && isValidMonthId(monthId);
+      }
+    }
+  }
+}

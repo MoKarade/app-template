@@ -1,18 +1,12 @@
 node_modules/
-.next/
-out/
-build/
+dist/
 coverage/
+playwright-report/
+test-results/
+cloudrun/proxy/dist/
 *.tsbuildinfo
-next-env.d.ts
 .env
 .env.local
-.env*.local
+.env.*.local
 .DS_Store
 *.log
-
-# Portes qualité de l'Atelier (S6) — sorties de mesure, jamais committées
-coverage/
-reports/
-.stryker-tmp/
-qualite/rapport.json

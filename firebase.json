@@ -1,0 +1,70 @@
+{
+  "firestore": [
+    {
+      "database": "__APP_ID__",
+      "rules": "firestore.__APP_ID__.rules",
+      "indexes": "firestore.__APP_ID__.indexes.json"
+    }
+  ],
+  "hosting": {
+    "site": "__APP_HOSTING_SITE__",
+    "public": "dist",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "/.well-known/oauth-protected-resource",
+        "run": {
+          "serviceId": "__APP_ID__-proxy",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/.well-known/oauth-protected-resource/api/mcp",
+        "run": {
+          "serviceId": "__APP_ID__-proxy",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/.well-known/oauth-authorization-server",
+        "run": {
+          "serviceId": "__APP_ID__-proxy",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/.well-known/oauth-*",
+        "run": {
+          "serviceId": "__APP_ID__-proxy",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/api/**",
+        "run": {
+          "serviceId": "__APP_ID__-proxy",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          { "key": "X-Content-Type-Options", "value": "nosniff" },
+          { "key": "X-Frame-Options", "value": "DENY" },
+          { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+          { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" }
+        ]
+      }
+    ]
+  }
+}

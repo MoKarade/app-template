@@ -1,0 +1,93 @@
+name: CI & Deploy
+
+on:
+  push:
+    branches: [main, feat/unification-ecosysteme]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build pure domain engines for Cloud Run
+        run: node cloudrun/proxy/build-engines.mjs
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Knip unused check
+        run: npm run knip
+
+      - name: Dependency-cruiser architecture check
+        run: npm run depcruise
+
+      - name: Unit & Guard tests with coverage
+        run: npx vitest run --coverage
+
+      - name: Build Vite SPA
+        run: npm run build
+
+      - name: MCP proxy self-test
+        run: node scripts/smoke-test-mcp.mjs --self-test
+
+  deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.ECOSYSTEM_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: node cloudrun/proxy/build-engines.mjs
+      - run: npm run build
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Deploy Cloud Run Proxy
+        run: |
+          gcloud --quiet run deploy __APP_ID__-proxy \
+            --source cloudrun/proxy \
+            --region us-central1 \
+            --project "${{ vars.ECOSYSTEM_PROJECT_ID }}" \
+            --allow-unauthenticated
+
+      - name: Deploy Firestore Rules & Firebase Hosting
+        run: |
+          npx --yes firebase-tools deploy \
+            --project "${{ vars.ECOSYSTEM_PROJECT_ID }}" \
+            --only firestore:__APP_ID__,hosting:__APP_HOSTING_SITE__ \
+            --non-interactive

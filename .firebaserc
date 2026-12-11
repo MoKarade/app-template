@@ -1,0 +1,14 @@
+{
+  "projects": {
+    "default": "ecosystem-hubperso"
+  },
+  "targets": {
+    "ecosystem-hubperso": {
+      "hosting": {
+        "__APP_HOSTING_SITE__": [
+          "__APP_HOSTING_SITE__"
+        ]
+      }
+    }
+  }
+}
