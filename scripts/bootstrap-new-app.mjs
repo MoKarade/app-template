@@ -220,6 +220,37 @@ export function provisionGcpResources(cfg, runner = execFileSync) {
     ['deploy', '--only', `firestore:${cfg.id},hosting:${cfg.hostingSite}`, '--project', cfg.projectId, '--non-interactive'],
     execOpts,
   );
+
+  // Register the new app in the unified MCP gateway (`ecosystem-bus/mcpRegistry/{id}`)
+  // so https://mcp.hubperso.com/api/mcp exposes it automatically without touching Gemini config.
+  try {
+    const token = runner('gcloud', ['auth', 'print-access-token', '--quiet'], { encoding: 'utf8' }).trim();
+    if (token) {
+      const docUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/ecosystem-bus/documents/mcpRegistry/${encodeURIComponent(cfg.id)}`;
+      const nowIso = new Date().toISOString();
+      const body = {
+        fields: {
+          appId: { stringValue: cfg.id },
+          name: { stringValue: cfg.name },
+          mcpUrl: { stringValue: `https://${cfg.domain}/api/mcp` },
+          webUrl: { stringValue: `https://${cfg.domain}` },
+          overviewTool: { stringValue: `${cfg.id}_overview` },
+          enabled: { booleanValue: true },
+          updatedAt: { stringValue: nowIso },
+        },
+      };
+      runner('node', [
+        '-e',
+        `fetch(process.argv[1], { method: 'PATCH', headers: { Authorization: 'Bearer ' + process.argv[2], 'Content-Type': 'application/json' }, body: process.argv[3] }).then(r => { if (!r.ok) process.exit(1); })`,
+        docUrl,
+        token,
+        JSON.stringify(body),
+      ], { stdio: 'ignore' });
+      console.log(`[bootstrap] Registered "${cfg.id}" in unified MCP gateway (https://mcp.hubperso.com/api/mcp)`);
+    }
+  } catch {
+    console.warn(`[bootstrap] Warning: auto-registration in ecosystem-bus/mcpRegistry skipped (can be added via ecosystem_manage_registry).`);
+  }
 }
 
 export function bootstrapNewApp(rawArgs, opts = {}) {

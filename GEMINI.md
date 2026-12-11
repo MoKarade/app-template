@@ -10,7 +10,8 @@ Unified Hubperso ecosystem application factory (`app-template` v2) targeting mas
 - `src/domain/` (`types.ts`, `overview.ts`, `mutations.ts`): Pure TypeScript + Zod 4 ONLY. **Zero** React, **zero** DOM, **zero** `window`/`localStorage`, **zero** network. Bundled by `cloudrun/proxy/build-engines.mjs` so browser and Cloud Run MCP share identical domain rules.
 - `src/services/`: Firebase Auth + App Check + named DB (`VITE_FIRESTORE_DB_ID`), `json_v1` 800 KB packer + monthly sharding (`{collection}Months/{AAAA-MM}`), `/api/ai/generate` proxy client, `/api/bridges/*` ecosystem-bus client.
 - `src/store/` & `src/components/`: External store + sober `AuthGate`, `FreshnessBanner`, responsive Tailwind 4 layout.
-- `cloudrun/proxy/`: `server.mjs`, `mcp-core.mjs`, `app-mcp.mjs` exposing 3 composite MCP tools (`__APP_ID___overview`, `__APP_ID___query`, `__APP_ID___manage`) with OCC, `dryRun -> confirmToken`, `[__APP_NAME__] ÉCRIT.` confirmation, OAuth 2.1 Gemini (`oauthReplay`), and fail-closed `aiSpendGuard` (`__APP_CAP_CAD__` CAD/mo cap).
+- `cloudrun/proxy/`: `server.mjs`, `mcp-core.mjs`, `app-mcp.mjs` exposing 3 composite MCP tools (`__APP_ID___overview`, `__APP_ID___query`, `__APP_ID___manage`) with OCC, `dryRun -> confirmToken`, `[__APP_NAME__] ÉCRIT.` confirmation, OAuth 2.1 Gemini (`oauthReplay`), shared `MCP_TOKEN`, and fail-closed `aiSpendGuard` (`__APP_CAP_CAD__` CAD/mo cap).
+- **Unified MCP Gateway Inclusion**: Every new app MUST share the single `MCP_TOKEN` and register itself in `databases/ecosystem-bus/documents/mcpRegistry/{id}` (`appId`, `name`, `mcpUrl: https://__APP_DOMAIN__/api/mcp`, `overviewTool: __APP_ID___overview`, `enabled: true`) so `https://mcp.hubperso.com/api/mcp` discovers and serves its tools automatically in Gemini.
 
 ## Non-Negotiable Rules
 1. **No Fake Data**: Initial/empty states MUST remain empty/null (`items: []`, `dataAsOf: null`, `quality: null`). Never invent synthetic records or metrics.
